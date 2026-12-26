@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Mini Clash</title>
+  <style>
+    :root { --ink:#172035; --cream:#fffaf0; --blue:#58a7ff; --red:#ff6764; --gold:#f6c84a; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; overflow:hidden; font-family:Arial Rounded MT Bold, Trebuchet MS, sans-serif; background:#8fd4ee; color:var(--ink); }
+    #app { height:100dvh; display:grid; grid-template-columns:1fr 280px; max-width:1180px; margin:auto; background:#73c7de; }
+    .battle { position:relative; overflow:hidden; border-right:5px solid #172035; background:linear-gradient(90deg,#9bdc76 0 50%,#a7df79 50%); }
+    .lane { position:absolute; left:0; right:0; top:15%; bottom:17%; background:linear-gradient(#79b84d 0 49.5%,#d3bc74 49.5% 50.5%,#79b84d 50.5%); border-top:3px solid #3a7745; border-bottom:3px solid #3a7745; }
+    .lane:before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 56px,#3d824f33 56px 58px); }
+    .river { position:absolute; left:0; right:0; top:48%; height:4%; background:#55b4e4; border-top:3px solid #2e7fa6; border-bottom:3px solid #2e7fa6; }
+    .bridge { position:absolute; left:42%; width:16%; top:48%; height:4%; z-index:2; background:#bca05d; border-inline:3px solid #735e3a; }
+    .tower { position:absolute; z-index:5; left:50%; width:74px; height:82px; transform:translateX(-50%); border:4px solid #172035; border-radius:10px 10px 16px 16px; box-shadow:0 7px 0 #17203555; }
+    .tower:before { content:""; position:absolute; left:10px; right:10px; top:-15px; height:34px; border:4px solid #172035; border-radius:5px; }
+    .tower.player { bottom:2.5%; background:#4f98ed; }
+    .tower.player:before { background:#84bfff; }
+    .tower.enemy { top:2.5%; background:#ed6262; }
+    .tower.enemy:before { background:#ff9a8a; }
+    .tower.dead { filter:grayscale(.8); opacity:.55; }
+    .hp { position:absolute; z-index:7; left:50%; transform:translateX(-50%); height:9px; border:2px solid #172035; border-radius:8px; background:#2a3040; overflow:hidden; }
+    .tower .hp { width:66px; bottom:-17px; }
+    .hp span { display:block; height:100%; width:100%; background:#77df75; transition:width .15s; }
+    .unit { position:absolute; z-index:10; width:43px; height:43px; border:3px solid #172035; border-radius:50%; transform:translate(-50%, -50%); display:flex; align-items:center; justify-content:center; font-size:23px; box-shadow:0 5px 0 #17203533; transition:filter .1s; }
+    .unit.player { background:#74b9ff; }
+    .unit.enemy { background:#ff8580; }
+    .unit.attack { filter:brightness(1.25); }
+    .unit .hp { bottom:-13px; width:42px; }
+    .projectile { position:absolute; z-index:12; width:10px; height:10px; border:2px solid #172035; border-radius:50%; background:#fff4a9; pointer-events:none; }
+    .side { position:relative; display:flex; flex-direction:column; background:#f5edd7; border-left:4px solid #172035; }
+    .topbar { height:62px; display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#172035; color:white; }
+    .timer { font-size:19px; background:#34405e; border:3px solid #596780; border-radius:8px; padding:7px 12px; }
+    .score { font-size:13px; text-align:right; }
+    .elixir { padding:10px 12px 6px; }
+    .elixir-label { display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
+    .elixir-bar { height:20px; border:3px solid #172035; border-radius:20px; background:#ddd1b5; overflow:hidden; }
+    .elixir-fill { height:100%; width:50%; background:linear-gradient(90deg,#d25adb,#9c54f1); transition:width .2s; }
+    .cards { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:8px 12px 12px; align-content:start; }
+    .card { position:relative; height:118px; border:4px solid #172035; border-radius:12px; background:white; text-align:center; cursor:pointer; overflow:hidden; box-shadow:0 5px 0 #17203522; user-select:none; -webkit-tap-highlight-color:transparent; }
+    .card:hover { transform:translateY(-2px); }
+    .card.selected { outline:4px solid #fff; box-shadow:0 0 0 7px #5b55d9,0 7px 0 #17203533; }
+    .card.disabled { filter:saturate(.25); opacity:.72; cursor:not-allowed; }
+    .card-art { height:78px; display:flex; align-items:center; justify-content:center; font-size:48px; background:var(--card-bg); }
+    .card-name { height:36px; display:flex; align-items:center; justify-content:center; font-size:14px; border-top:3px solid #172035; background:#fff; }
+    .cost { position:absolute; left:-3px; top:-3px; width:31px; height:31px; border:3px solid #172035; border-radius:50%; background:#bf62e8; color:white; display:grid; place-items:center; font-size:14px; }
+    .card-count { position:absolute; right:4px; top:4px; min-width:22px; height:22px; border-radius:10px; background:#172035; color:white; font-size:11px; display:grid; place-items:center; }
+    #overlay { position:absolute; z-index:30; inset:0; display:none; align-items:center; justify-content:center; background:#172035b8; }
+    #overlay.show { display:flex; }
+    .modal { width:min(390px,86%); padding:28px 20px 20px; border:5px solid #172035; border-radius:18px; background:#fffaf0; text-align:center; box-shadow:0 10px 0 #17203566; }
+    .modal h1 { margin:0 0 8px; font-size:34px; }
+    .modal p { margin:6px 0 18px; }
+    .modal button { border:4px solid #172035; border-radius:10px; background:#f6c84a; color:#172035; padding:12px 22px; font-weight:bold; font-size:17px; cursor:pointer; box-shadow:0 5px 0 #17203555; }
+    .hint { position:absolute; z-index:20; left:50%; bottom:9px; transform:translateX(-50%); padding:6px 10px; border-radius:8px; background:#172035cc; color:white; font-size:12px; white-space:nowrap; opacity:0; transition:.2s; }
+    .hint.show { opacity:1; }
+    @media (max-width:760px) { #app { grid-template-columns:1fr 170px; } .battle { border-right-width:3px; } .tower { width:58px; height:68px; } .tower .hp { width:54px; } .side { border-left-width:3px; } .cards { gap:5px; padding:6px; } .card { height:96px; border-width:3px; } .card-art { height:61px; font-size:38px; } .card-name { height:32px; font-size:11px; } .topbar { height:54px; padding:6px; } .timer { font-size:15px; } .score { display:none; } }
+  </style>
+</head>
+<body>
+<div id="app">
+  <main class="battle" id="battle">
+    <div class="lane"></div><div class="river"></div><div class="bridge"></div>
+    <div class="tower enemy" id="enemyTower"><div class="hp"><span></span></div></div>
+    <div class="tower player" id="playerTower"><div class="hp"><span></span></div></div>
+    <div class="hint" id="hint">Tap a card, then choose your side</div>
+    <div id="overlay"><div class="modal"><h1 id="result">Victory!</h1><p id="summary"></p><button id="again">Play Again</button></div></div>
+  </main>
+  <aside class="side">
+    <div class="topbar"><div class="timer" id="timer">1:30</div><div class="score"><div>YOU <b id="yourScore">0</b></div><div>CPU <b id="cpuScore">0</b></div></div></div>
+    <div class="elixir"><div class="elixir-label"><span>ELIXIR</span><b id="elixirText">5</b></div><div class="elixir-bar"><div class="elixir-fill" id="elixirFill"></div></div></div>
+    <div class="cards" id="cards"></div>
+  </aside>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const battle = $('#battle');
+const CARDS = [
+  {id:'knight',name:'Knight',emoji:'⚔️',cost:3,hp:180,speed:22,dmg:28,range:25,rate:.8,bg:'#ffd9a6'},
+  {id:'archer',name:'Archer',emoji:'🏹',cost:2,hp:95,speed:20,dmg:16,range:145,rate:.9,bg:'#bee4ff'},
+  {id:'giant',name:'Giant',emoji:'🧔',cost:5,hp:420,speed:13,dmg:55,range:28,rate:1.4,bg:'#dab98a'},
+  {id:'bomb',name:'Fireball',emoji:'🔥',cost:4,hp:0,speed:0,dmg:95,range:80,rate:0,bg:'#ffad83'}
+];
+let elixir=5, selected=null, units=[], last=performance.now(), timeLeft=90, running=true;
+let playerHp=1000, enemyHp=1000, cpuElixir=5, cpuNext=0, score=[0,0];
+
+function renderCards(){
+  $('#cards').innerHTML=CARDS.map(c=>`<div class="card ${elixir<c.cost?'disabled':''}" data-id="${c.id}"><div class="cost">${c.cost}</div><div class="card-count"></div><div class="card-art" style="--card-bg:${c.bg}">${c.emoji}</div><div class="card-name">${c.name}</div></div>`).join('');
+  document.querySelectorAll('.card').forEach(card=>card.onclick=()=>selectCard(card.dataset.id));
+}
+function selectCard(id){
+  const c=CARDS.find(x=>x.id===id); if(!running||elixir<c.cost)return;
+  selected=selected===id?null:id;
+  document.querySelectorAll('.card').forEach(x=>x.classList.toggle('selected',x.dataset.id===selected));
+  $('#hint').classList.toggle('show',!!selected);
+}
+renderCards();
+
+battle.addEventListener('pointerdown',e=>{
+  if(!selected||e.target.closest('.card')||!running)return;
+  const r=battle.getBoundingClientRect(), y=(e.clientY-r.top)/r.height*100;
+  if(y<50)return;
+  const c=CARDS.find(x=>x.id===selected); if(elixir<c.cost)return;
+  elixir-=c.cost;
+  if(c.id==='bomb') bomb(r,e.clientX-r.left,e.clientY-r.top,false);
+  else spawn(c,'player', (e.clientX-r.left)/r.width*100, y);
+  selected=null; document.querySelectorAll('.card').forEach(x=>x.classList.remove('selected')); $('#hint').classList.remove('show');
+  updateUI();
+});
+
+function spawn(c,team,x,y){
+  const el=document.createElement('div'); el.className=`unit ${team}`; el.textContent=c.emoji;
+  const hp=document.createElement('div'); hp.className='hp'; hp.innerHTML='<span></span>'; el.appendChild(hp);
+  battle.appendChild(el);
+  units.push({card:c,team,x,y,hp:c.hp,maxHp:c.hp,el,attackCd:Math.random()*.3,attackAnim:0});
+  updateUnit(units[units.length-1]);
+}
+function bomb(r,x,y,team){
+  const px=x/r.width*100, py=y/r.height*100;
+  const ring=document.createElement('div'); ring.className='projectile'; ring.style.left=x+'px'; ring.style.top=y+'px'; battle.appendChild(ring);
+  setTimeout(()=>{
+    ring.remove(); const c=CARDS.find(x=>x.id==='bomb');
+    units.forEach(u=>{ if(team==='enemy'?u.team==='player':u.team==='enemy'){ const dx=u.x-px, dy=u.y-py; if(Math.hypot(dx,dy)<11) damage(u,c.dmg); }});
+  },180);
+}
+function updateUnit(u){ u.el.style.left=u.x+'%'; u.el.style.top=u.y+'%'; u.el.querySelector('.hp span').style.width=Math.max(0,u.hp/u.maxHp*100)+'%'; }
+function damage(u,n){ u.hp-=n; if(u.hp<=0) { u.el.remove(); u.dead=true; } }
+
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function loop(now){
+  const dt=Math.min((now-last)/1000,.05); last=now;
+  if(running){
+    elixir=Math.min(10,elixir+dt*.32); cpuElixir=Math.min(10,cpuElixir+dt*.34);
+    timeLeft-=dt; if(timeLeft<=0)endGame();
+    cpuAI(dt);
+    units.forEach(u=>{
+      if(u.dead)return;
+      u.attackCd-=dt; u.attackAnim-=dt;
+      u.el.classList.toggle('attack',u.attackAnim>0);
+      if(u.card.id==='giant'){
+        if(u.team==='player') aimTower(u,'enemy',dt); else aimTower(u,'player',dt);
+      } else {
+        let target=null, best=999;
+        units.forEach(v=>{if(!v.dead&&v.team!==u.team){const d=dist(u,v);if(d<best){best=d;target=v;}}});
+        if(u.team==='player' && (!target||dist(u,{x:50,y:2})<dist(u,target))) target={tower:'enemy',x:50,y:2};
+        if(u.team==='enemy' && (!target||dist(u,{x:50,y:98})<dist(u,target))) target={tower:'player',x:50,y:98};
+        if(target){ const d=Math.hypot(target.x-u.x,target.y-u.y); const contact=d<2.2?2.2:d;
+          if(contact<=u.card.range/100*16 && u.attackCd<=0){ u.attackCd=u.card.rate; u.attackAnim=.12; if(target.tower)hitTower(target.tower,u.card.dmg); else damage(target,u.card.dmg); }
+          else if(d>u.card.range/100*10){ moveTowards(u,target,dt); }
+        }
+      }
+      updateUnit(u);
+    });
+    units=units.filter(u=>!u.dead);
+    updateUI();
+  }
+  requestAnimationFrame(loop);
+}
+function moveTowards(u,t,dt){const dx=t.x-u.x,dy=t.y-u.y,d=Math.hypot(dx,dy)||1;u.x+=dx/d*u.card.speed*dt*.035;u.y+=dy/d*u.card.speed*dt*.035;if(u.team==='player'&&u.y>50&&u.x<42||u.team==='player'&&u.y>50&&u.x>58)u.x+=u.x<50?-.2:.2;}
+function aimTower(u,team,dt){const tx=50, ty=team==='enemy'?2:98,d=Math.hypot(tx-u.x,ty-u.y);if(d<u.card.range/100*10&&u.attackCd<=0){u.attackCd=u.card.rate;u.attackAnim=.12;hitTower(team,u.card.dmg);}else if(d>3){moveTowards(u,{x:tx,y:ty},dt);}}
+function hitTower(team,n){if(team==='enemy'){enemyHp-=n;if(enemyHp<=0){enemyHp=0;$('#enemyTower').classList.add('dead');setTimeout(()=>endGame(true),300)}}else{playerHp-=n;if(playerHp<=0){playerHp=0;$('#playerTower').classList.add('dead');setTimeout(()=>endGame(false),300)}}}
+function cpuAI(dt){
+  cpuNext-=dt; if(cpuNext>0||cpuElixir<2)return;
+  const affordable=CARDS.filter(c=>c.cost<=cpuElixir&&c.id!=='bomb'||c.id==='bomb'&&c.cost<=cpuElixir);
+  if(!affordable.length)return;
+  const c=affordable[Math.floor(Math.random()*affordable.length)]; cpuElixir-=c.cost; cpuNext=1.8+Math.random()*2;
+  const x=28+Math.random()*44,y=8+Math.random()*32;
+  if(c.id==='bomb')bomb(battle.getBoundingClientRect(),x/100*battle.clientWidth,y/100*battle.clientHeight,true); else spawn(c,'enemy',x,y);
+}
+function updateUI(){
+  $('#elixirText').textContent=Math.floor(elixir); $('#elixirFill').style.width=(elixir*10)+'%';
+  $('#timer').textContent=`${Math.floor(timeLeft/60)}:${String(Math.ceil(timeLeft%60)).padStart(2,'0')}`;
+  $('#playerTower .hp span').style.width=(playerHp/1000*100)+'%'; $('#enemyTower .hp span').style.width=(enemyHp/1000*100)+'%';
+  document.querySelectorAll('.card').forEach(card=>{const c=CARDS.find(x=>x.id===card.dataset.id);card.classList.toggle('disabled',elixir<c.cost);});
+}
+function endGame(forceWin){
+  if(!running)return; running=false;
+  const playerWin=forceWin===true||(forceWin!==false&&enemyHp<playerHp);
+  $('#result').textContent=playerWin?'Victory!':'Defeat'; $('#summary').textContent=`Tower health: ${Math.ceil(playerHp/10)}% — ${Math.ceil(enemyHp/10)}%`;
+  $('#overlay').classList.add('show');
+}
+$('#again').onclick=()=>location.reload();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
